@@ -2,5 +2,6 @@
   <Folder Name="/Project.V2/">
     <Project Path="Tyuiu.KashinaVE.Sprint7.Project.V2.Lib/Tyuiu.KashinaVE.Sprint7.Project.V2.Lib.csproj" />
     <Project Path="Tyuiu.KashinaVE.Sprint7.Project.V2.Test/Tyuiu.KashinaVE.Sprint7.Project.V2.Test.csproj" />
+    <Project Path="Tyuiu.KashinaVE.Sprint7.Project.V2/Tyuiu.KashinaVE.Sprint7.Project.V2.csproj" Id="048d0735-a967-4439-841a-11fd5fc2573c" />
   </Folder>
 </Solution>
