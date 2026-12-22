@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Tyuiu.KashinaVE.Sprint7.Project.V2.Lib.Models;
@@ -104,6 +103,9 @@ namespace Tyuiu.KashinaVE.Sprint7.Project.V2.Lib.Services
 
             if (items.Count == 0)
                 throw new Exception("Нельзя выполнить поставку без товаров.");
+
+            if (items.Any(i => i.ExpirationDate.HasValue && i.ExpirationDate.Value.Date < DateTime.Today))
+                throw new Exception("Нельзя выполнить поставку: в составе есть товары с истёкшим сроком годности.");
 
             var stock = dataService.ReadStock();
 
@@ -214,7 +216,11 @@ namespace Tyuiu.KashinaVE.Sprint7.Project.V2.Lib.Services
 
                 if (item.PurchasePrice < 0)
                     throw new Exception("Закупочная цена не может быть отрицательной.");
+
+                if (item.ExpirationDate.HasValue && item.ExpirationDate.Value.Date < DateTime.Today)
+                    throw new Exception("Срок годности товара уже истёк.");
             }
         }
     }
 }
+

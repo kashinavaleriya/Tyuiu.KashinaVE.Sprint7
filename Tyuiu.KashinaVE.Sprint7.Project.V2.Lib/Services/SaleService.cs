@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Tyuiu.KashinaVE.Sprint7.Project.V2.Lib.Models;
@@ -56,16 +55,39 @@ namespace Tyuiu.KashinaVE.Sprint7.Project.V2.Lib.Services
                 item.SaleId = sale.Id;
             }
 
-            // Проверяем наличие всех товаров до списания
+            var stock = dataService.ReadStock();
+            var deliveryItems = dataService.ReadDeliveryItems();
+            var deliveries = dataService.ReadDeliveries();
+
+            // Проверяем наличие товаров и пригодность партий до списания
             foreach (var item in items)
             {
                 if (!HasEnoughStock(sale.StoreId, item.ProductId, item.Quantity))
                     throw new Exception(
                         $"Недостаточно товара с номером {item.ProductId} на складе.");
-            }
 
-            var stock = dataService.ReadStock();
-            var deliveryItems = dataService.ReadDeliveryItems();
+                var storeProductBatches = deliveryItems
+                    .Where(d =>
+                        d.ProductId == item.ProductId &&
+                        d.RemainingQuantity > 0 &&
+                        deliveries.Any(delivery =>
+                            delivery.Id == d.DeliveryId &&
+                            delivery.StoreId == sale.StoreId &&
+                            delivery.Status == "Выполнена"))
+                    .ToList();
+
+                // Если товар учитывается по партиям поставок, проверяем наличие непросроченного остатка
+                if (storeProductBatches.Count > 0)
+                {
+                    decimal validBatchQty = storeProductBatches
+                        .Where(d => !d.ExpirationDate.HasValue || d.ExpirationDate.Value.Date >= DateTime.Today)
+                        .Sum(d => d.RemainingQuantity);
+
+                    if (validBatchQty < item.Quantity)
+                        throw new Exception(
+                            $"Недостаточно годного (непросроченного) товара с номером {item.ProductId} для продажи.");
+                }
+            }
 
             decimal totalAmount = 0;
 
@@ -88,14 +110,15 @@ namespace Tyuiu.KashinaVE.Sprint7.Project.V2.Lib.Services
                 stockItem.Quantity -= item.Quantity;
                 stockItem.UpdatedAt = DateTime.Now;
 
-                // Списываем партии по принципу FEFO
+                // Списываем только непросроченные партии по принципу FEFO
                 decimal remainingToWriteOff = item.Quantity;
 
                 var batches = deliveryItems
                     .Where(d =>
                         d.ProductId == item.ProductId &&
                         d.RemainingQuantity > 0 &&
-                        dataService.ReadDeliveries().Any(delivery =>
+                        (!d.ExpirationDate.HasValue || d.ExpirationDate.Value.Date >= DateTime.Today) &&
+                        deliveries.Any(delivery =>
                             delivery.Id == d.DeliveryId &&
                             delivery.StoreId == sale.StoreId &&
                             delivery.Status == "Выполнена"))
@@ -114,16 +137,12 @@ namespace Tyuiu.KashinaVE.Sprint7.Project.V2.Lib.Services
                     batch.RemainingQuantity -= quantityFromBatch;
                     remainingToWriteOff -= quantityFromBatch;
 
-                    // Для одной позиции сохраняем первую списанную партию
                     if (item.DeliveryItemId == 0)
                         item.DeliveryItemId = batch.Id;
                 }
 
                 if (remainingToWriteOff > 0)
                 {
-                    // Если товар не имеет партий, склад всё равно должен
-                    // оставаться корректным.
-                    // В дальнейшем можно запретить такие продажи полностью.
                     item.DeliveryItemId = 0;
                 }
             }
